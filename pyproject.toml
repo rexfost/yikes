@@ -9,3 +9,9 @@ description = "Runs your code. If it explodes, it asks a free AI model what went
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "rexfost" }]
+
+[project.scripts]
+yikes = "yikes.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["yikes"]
