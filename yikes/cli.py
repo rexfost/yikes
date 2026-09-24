@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import argparse
 
+from . import ai, prompt
 from .runner import run
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="yikes", description="run something, see what happens")
+    parser = argparse.ArgumentParser(
+        prog="yikes",
+        description="run something, and if it dies ask a free model why",
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
 
@@ -26,4 +30,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     print(f"exit {result.exit_code}")
+    print()
+    print("asking the model, one sec...")
+    try:
+        answer = ai.ask(prompt.build_messages(result))
+    except ai.AIError as exc:
+        print(f"couldn't ask: {exc}")
+        return result.exit_code
+
+    print()
+    print(answer)
     return result.exit_code
