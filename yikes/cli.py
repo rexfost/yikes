@@ -33,11 +33,15 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("asking the model, one sec...")
     try:
-        answer = ai.ask(prompt.build_messages(result))
+        config = ai.Config.from_env()
+        ai.ask(
+            config,
+            prompt.build_messages(result),
+            on_token=lambda token: print(token, end="", flush=True),
+        )
     except ai.AIError as exc:
-        print(f"couldn't ask: {exc}")
+        print(f"\ncouldn't ask: {exc}")
         return result.exit_code
 
     print()
-    print(answer)
     return result.exit_code
