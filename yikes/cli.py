@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 
 from rich.console import Console
 from rich.markdown import Markdown
@@ -27,6 +29,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         nargs=argparse.REMAINDER,
         help="the command to run, after a --",
     )
+    parser.add_argument("--no-ai", action="store_true", help="just run the command, ask nobody")
+    parser.add_argument("--model", metavar="MODEL", help="override YIKES_MODEL for this run")
     parser.add_argument(
         "--timeout",
         type=float,
@@ -34,6 +38,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="SECONDS",
         help="kill the command after this long (default: 120)",
     )
+    parser.add_argument("--json", action="store_true", help="machine readable output")
     parser.add_argument("-q", "--quiet", action="store_true", help="hide the command's output")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
@@ -48,6 +53,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.json:
+        return run_json(args)
     return run_human(args)
 
 
@@ -76,14 +83,46 @@ def run_human(args: argparse.Namespace) -> int:
     else:
         console.print(f"[red]x[/red] exit {result.exit_code} [dim]({result.duration:.2f}s)[/dim]")
 
+    if args.no_ai:
+        return result.exit_code
+
     return _diagnose(result, args)
 
 
-def _diagnose(result: Result, args: argparse.Namespace) -> int:
+def run_json(args: argparse.Namespace) -> int:
     try:
-        config = ai.Config.from_env()
-    except ai.AIError as exc:
-        err_console.print(f"[yellow]can't ask anyone:[/yellow] {escape(str(exc))}")
+        result = run(args.command, timeout=args.timeout)
+    except CommandNotFound as exc:
+        print(json.dumps({"ok": False, "error": f"command not found: {exc.args[0]}"}))
+        return 127
+
+    out: dict[str, object] = {
+        "ok": result.ok,
+        "exit_code": result.exit_code,
+        "timed_out": result.timed_out,
+        "duration": round(result.duration, 3),
+        "stdout": result.stdout,
+        "stderr": result.stderr,
+    }
+
+    if not result.ok and not args.no_ai:
+        config = ai.Config.from_env(model=args.model)
+        if config is None:
+            out["ai_error"] = "no api key set"
+        else:
+            try:
+                out["diagnosis"] = ai.ask(config, prompt.build_messages(result))
+            except ai.AIError as exc:
+                out["ai_error"] = str(exc)
+
+    print(json.dumps(out, indent=2))
+    return result.exit_code
+
+
+def _diagnose(result: Result, args: argparse.Namespace) -> int:
+    config = ai.Config.from_env(model=args.model)
+    if config is None:
+        _show_missing_key()
         return result.exit_code
 
     answer = _ask(config, prompt.build_messages(result))
@@ -122,3 +161,12 @@ def _print_output(output: str, max_lines: int = 80) -> None:
         lines = lines[-max_lines:]
     console.print(Text("\n".join(lines)), soft_wrap=True)
     console.print()
+
+
+def _show_missing_key() -> None:
+    console.print()
+    console.print("[yellow]no api key, so i can't ask anyone.[/yellow]")
+    console.print("grab a free one at [link=https://openrouter.ai/keys]openrouter.ai/keys[/link], then:")
+    console.print("  [bold]export YIKES_API_KEY=sk-or-...[/bold]")
+    console.print('  [dim]windows:[/dim] [bold]setx YIKES_API_KEY "sk-or-..."[/bold]')
+    console.print("[dim]or pass --no-ai if you just wanted the error.[/dim]")
