@@ -11,7 +11,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
-from . import __version__, ai, prompt
+from . import __version__, ai, context, prompt
 from .runner import CommandNotFound, Result, run
 
 console = Console()
@@ -111,7 +111,8 @@ def run_json(args: argparse.Namespace) -> int:
             out["ai_error"] = "no api key set"
         else:
             try:
-                out["diagnosis"] = ai.ask(config, prompt.build_messages(result))
+                files = context.build_context(result.output, Path.cwd())
+                out["diagnosis"] = ai.ask(config, prompt.build_messages(result, files))
             except ai.AIError as exc:
                 out["ai_error"] = str(exc)
 
@@ -125,7 +126,8 @@ def _diagnose(result: Result, args: argparse.Namespace) -> int:
         _show_missing_key()
         return result.exit_code
 
-    answer = _ask(config, prompt.build_messages(result))
+    files = context.build_context(result.output, Path.cwd())
+    answer = _ask(config, prompt.build_messages(result, files))
     if answer is not None:
         _print_answer(answer)
     return result.exit_code

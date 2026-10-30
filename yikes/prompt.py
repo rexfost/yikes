@@ -20,17 +20,31 @@ def pretty_command(command: list[str]) -> str:
     return " ".join(_quote(part) for part in command)
 
 
-def build_messages(result: Result) -> list[dict[str, str]]:
+def build_messages(result: Result, files: str = "") -> list[dict[str, str]]:
     """Messages for a failed command."""
+    status = f"exit {result.exit_code}"
+    if result.timed_out:
+        status += " (killed it, it was taking forever)"
+
     parts = [
         f"command: {pretty_command(result.command)}",
-        f"result: exit {result.exit_code}",
+        f"result: {status}",
+        f"took: {result.duration:.2f}s",
         "",
         "output:",
         "```",
         result.output or "(no output, it just died)",
         "```",
     ]
+
+    if files:
+        parts += [
+            "",
+            "bits of the files it mentions (the line starting with > is where it blew up):",
+            "```",
+            files,
+            "```",
+        ]
 
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
