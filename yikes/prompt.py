@@ -52,6 +52,18 @@ def build_messages(result: Result, files: str = "") -> list[dict[str, str]]:
     ]
 
 
+def build_log_messages(log: str) -> list[dict[str, str]]:
+    """Messages for a log someone pasted in with --explain."""
+    body = log.strip() or "(empty)"
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": f"someone pasted this error and wants to know what went wrong:\n\n```\n{body}\n```",
+        },
+    ]
+
+
 def _quote(part: str) -> str:
     if not part or any(char.isspace() for char in part):
         return f'"{part}"'

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from rich.console import Console
@@ -29,6 +30,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         nargs=argparse.REMAINDER,
         help="the command to run, after a --",
     )
+    parser.add_argument(
+        "-e",
+        "--explain",
+        metavar="FILE",
+        help="don't run anything, just explain an error log ('-' reads stdin)",
+    )
     parser.add_argument("--no-ai", action="store_true", help="just run the command, ask nobody")
     parser.add_argument("--model", metavar="MODEL", help="override YIKES_MODEL for this run")
     parser.add_argument(
@@ -46,13 +53,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     if args.command and args.command[0] == "--":
         args.command = args.command[1:]
-    if not args.command:
+    if not args.command and not args.explain:
         parser.error("give me something to run, like: yikes -- pytest -q")
+    if args.command and args.explain:
+        parser.error("either run something or explain a log, not both")
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.explain:
+        return explain(args)
     if args.json:
         return run_json(args)
     return run_human(args)
@@ -118,6 +129,47 @@ def run_json(args: argparse.Namespace) -> int:
 
     print(json.dumps(out, indent=2))
     return result.exit_code
+
+
+def explain(args: argparse.Namespace) -> int:
+    if args.explain == "-":
+        log = sys.stdin.read()
+    else:
+        try:
+            log = Path(args.explain).read_text("utf-8", errors="replace")
+        except OSError as exc:
+            err_console.print(f"[red]can't read that:[/red] {escape(str(exc))}")
+            return 1
+
+    if not log.strip():
+        err_console.print("[red]that log is empty[/red]")
+        return 1
+
+    config = ai.Config.from_env(model=args.model)
+    if config is None:
+        _show_missing_key()
+        return 2
+
+    if args.json:
+        try:
+            answer = ai.ask(config, prompt.build_log_messages(log))
+        except ai.AIError as exc:
+            print(json.dumps({"error": str(exc)}))
+            return 1
+        print(json.dumps({"diagnosis": answer}, indent=2))
+        return 0
+
+    messages = prompt.build_log_messages(log)
+    files = context.build_context(log, Path.cwd())
+    if files:
+        messages[-1]["content"] += f"\n\nbits of the files it mentions:\n```\n{files}\n```"
+
+    answer = _ask(config, messages)
+    if answer is None:
+        return 1
+
+    _print_answer(answer)
+    return 0
 
 
 def _diagnose(result: Result, args: argparse.Namespace) -> int:
