@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from .runner import Result
 
+MAX_OUTPUT_CHARS = 9000
+KEEP_HEAD = 2500
+
 SYSTEM_PROMPT = """\
 You're a developer helping a friend figure out why their code broke. You know your stuff and you don't make a big deal out of it.
 
@@ -33,7 +36,7 @@ def build_messages(result: Result, files: str = "") -> list[dict[str, str]]:
         "",
         "output:",
         "```",
-        result.output or "(no output, it just died)",
+        truncate(result.output) or "(no output, it just died)",
         "```",
     ]
 
@@ -54,7 +57,7 @@ def build_messages(result: Result, files: str = "") -> list[dict[str, str]]:
 
 def build_log_messages(log: str) -> list[dict[str, str]]:
     """Messages for a log someone pasted in with --explain."""
-    body = log.strip() or "(empty)"
+    body = truncate(log.strip()) or "(empty)"
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
@@ -62,6 +65,18 @@ def build_log_messages(log: str) -> list[dict[str, str]]:
             "content": f"someone pasted this error and wants to know what went wrong:\n\n```\n{body}\n```",
         },
     ]
+
+
+def truncate(text: str, limit: int = MAX_OUTPUT_CHARS, head: int = KEEP_HEAD) -> str:
+    """Keep the start and the end. The end is usually the actual traceback."""
+    if len(text) <= limit:
+        return text
+    tail = limit - head
+    return (
+        f"{text[:head]}\n\n"
+        f"[... {len(text) - limit} characters snipped ...]\n\n"
+        f"{text[-tail:]}"
+    )
 
 
 def _quote(part: str) -> str:
