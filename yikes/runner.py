@@ -55,6 +55,7 @@ def run(
             errors="replace",
             timeout=timeout,
             check=False,
+            creationflags=_creation_flags(),
         )
     except FileNotFoundError as exc:
         raise CommandNotFound(argv[0]) from exc
@@ -83,3 +84,10 @@ def _as_text(value: str | bytes | None) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", "replace")
     return value
+
+
+def _creation_flags() -> int:
+    # keeps console windows from flashing when the frozen gui runs stuff
+    if os.name != "nt":
+        return 0
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0)

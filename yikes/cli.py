@@ -47,21 +47,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--json", action="store_true", help="machine readable output")
     parser.add_argument("-q", "--quiet", action="store_true", help="hide the command's output")
+    parser.add_argument("--gui", action="store_true", help="open the little window instead")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
     args = parser.parse_args(argv)
 
     if args.command and args.command[0] == "--":
         args.command = args.command[1:]
-    if not args.command and not args.explain:
+    if not args.command and not args.explain and not args.gui:
         parser.error("give me something to run, like: yikes -- pytest -q")
     if args.command and args.explain:
         parser.error("either run something or explain a log, not both")
+    if args.gui and (args.command or args.explain):
+        parser.error("--gui doesn't take a command")
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.gui:
+        from .gui import main as gui_main
+
+        gui_main()
+        return 0
     if args.explain:
         return explain(args)
     if args.json:
