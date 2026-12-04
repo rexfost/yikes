@@ -1,8 +1,8 @@
 name: build
 
-# a tag like v0.4.0 makes a release with the exe attached.
-# the weekly run just builds it and leaves an artifact, so a broken
-# dependency shows up before you cut a release.
+# every sunday this builds the exe and publishes a weekly prerelease on
+# its own, so nobody has to click anything. pushing a tag like v0.4.1
+# still cuts a normal numbered release whenever you actually want one.
 on:
   push:
     tags: ["v*"]
@@ -46,9 +46,27 @@ jobs:
           path: dist/yikes-gui.exe
           if-no-files-found: error
 
-      - name: release
+      - name: release a version
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/yikes-gui.exe
           generate_release_notes: true
+
+      - name: what day is it
+        if: github.event_name != 'push'
+        id: today
+        shell: bash
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: release the weekly build
+        if: github.event_name != 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: weekly-${{ steps.today.outputs.date }}
+          name: weekly build ${{ steps.today.outputs.date }}
+          body: |
+            automatic sunday build from ${{ github.sha }}.
+            same code as main, just a fresh exe so you don't have to build anything.
+          prerelease: true
+          files: dist/yikes-gui.exe

@@ -116,17 +116,21 @@ it finds on your PATH. no python? command mode still works fine, and
 
 ## builds and releases
 
-the exe is built by github actions on windows, every time a `v*` tag
-gets pushed:
+every sunday at 04:00 utc, github actions builds `yikes-gui.exe` and
+publishes it as a prerelease tagged `weekly-YYYY-MM-DD`. nothing to do,
+a new one just shows up. (if the repo sits untouched for 60 days github
+pauses scheduled workflows, then you'd have to run one by hand to wake
+it up again.)
+
+want a proper numbered release? push a tag:
 
 ```console
 $ python scripts/release.py 0.4.1
 ```
 
-that bumps the version, commits, tags, pushes, and the release appears
-with `yikes-gui.exe` attached. there's also a weekly cron build so a
-broken dependency shows up before release day, without making a
-release for it.
+that bumps the version, commits, tags, pushes, and a normal release
+appears with the exe attached. you can also trigger the weekly build
+early from actions → build → run workflow.
 
 ## config
 
