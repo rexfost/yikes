@@ -1,0 +1,54 @@
+name: build
+
+# a tag like v0.4.0 makes a release with the exe attached.
+# the weekly run just builds it and leaves an artifact, so a broken
+# dependency shows up before you cut a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 0"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: install
+        run: pip install -e ".[dev]" pyinstaller
+
+      - name: test
+        run: pytest -q
+
+      - name: build
+        run: pyinstaller packaging/yikes-gui.spec --noconfirm --clean
+
+      - name: smoke test
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\dist\yikes-gui.exe -ArgumentList "--version" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "exe exited $($process.ExitCode)" }
+          Get-Item .\dist\yikes-gui.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yikes-gui-windows
+          path: dist/yikes-gui.exe
+          if-no-files-found: error
+
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/yikes-gui.exe
+          generate_release_notes: true

@@ -50,6 +50,11 @@ or if you don't want to think about venvs:
 pipx install git+https://github.com/rexfost/yikes
 ```
 
+on windows there's also a chunky `yikes-gui.exe` on the
+[releases page](https://github.com/rexfost/yikes/releases). it's
+self contained, no python install needed. windows will grumble about an
+unsigned exe, because it is one.
+
 ## the free model part
 
 out of the box it talks to [openrouter](https://openrouter.ai), which has
@@ -74,7 +79,7 @@ yikes -- python app.py
 yikes -- npm test
 ```
 
-if it exits clean, you get the output and a green tick, and nobody gets
+if it exits clean, you get the output and an `ok exit 0`, and nobody gets
 asked anything.
 
 some flags that earned their keep:
@@ -87,6 +92,7 @@ some flags that earned their keep:
 | `-q, --quiet` | skip the command output, just the diagnosis |
 | `--timeout 30` | kill the command after 30s instead of 120 |
 | `--model X` | override the model for this run |
+| `--gui` | open the window instead of arguing with flags |
 
 the exit code is always the command's own exit code, so you can drop `yikes`
 in front of something in a script and nothing downstream cares.
@@ -96,6 +102,31 @@ piping a log in is honestly the feature i use most:
 ```console
 $ npm test 2>&1 | yikes -e -
 ```
+
+## there's a window now
+
+`yikes --gui` (or the exe) opens a small app: one tab for running a
+command, one for writing or opening code. output on top, the model's
+verdict at the bottom, key and model boxes in the corner because
+nobody wants to set environment variables before clicking a button.
+
+the exe can't be its own python, so the code tab uses whatever python
+it finds on your PATH. no python? command mode still works fine, and
+"ask the ai" will still review whatever's in the editor.
+
+## builds and releases
+
+the exe is built by github actions on windows, every time a `v*` tag
+gets pushed:
+
+```console
+$ python scripts/release.py 0.4.1
+```
+
+that bumps the version, commits, tags, pushes, and the release appears
+with `yikes-gui.exe` attached. there's also a weekly cron build so a
+broken dependency shows up before release day, without making a
+release for it.
 
 ## config
 
