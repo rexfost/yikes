@@ -122,15 +122,16 @@ actions builds `yikes-gui.exe` and publishes it as a prerelease tagged
 `weekly-*` release already exists — once there is one, later sundays just
 exit. so you get a single exe, not a wall of releases.
 
-want a numbered release later? push a tag:
+want a numbered release later? bump the version like a normal person, commit,
+then tag it:
 
 ```console
-$ python scripts/release.py 0.4.1
+$ git tag -a v0.4.1 -m "v0.4.1"
+$ git push --follow-tags
 ```
 
-that bumps the version, commits, tags, pushes, and a normal release
-appears with the exe attached. you can also trigger the weekly build
-early from actions → build → run workflow.
+a normal release appears with the exe attached. you can also trigger the
+weekly build early from actions → build → run workflow.
 
 ## config
 
