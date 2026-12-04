@@ -116,13 +116,13 @@ it finds on your PATH. no python? command mode still works fine, and
 
 ## builds and releases
 
-every sunday at 04:00 utc, github actions builds `yikes-gui.exe` and
-publishes it as a prerelease tagged `weekly-YYYY-MM-DD`. nothing to do,
-a new one just shows up. (if the repo sits untouched for 60 days github
-pauses scheduled workflows, then you'd have to run one by hand to wake
-it up again.)
+this repo is set up for exactly **one** weekly build. sunday at 04:00 utc,
+actions builds `yikes-gui.exe` and publishes it as a prerelease tagged
+`weekly-YYYY-MM-DD`. before it builds, a little gate job checks whether a
+`weekly-*` release already exists — once there is one, later sundays just
+exit. so you get a single exe, not a wall of releases.
 
-want a proper numbered release? push a tag:
+want a numbered release later? push a tag:
 
 ```console
 $ python scripts/release.py 0.4.1

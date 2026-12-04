@@ -1,8 +1,9 @@
 name: build
 
-# every sunday this builds the exe and publishes a weekly prerelease on
-# its own, so nobody has to click anything. pushing a tag like v0.4.1
-# still cuts a normal numbered release whenever you actually want one.
+# one weekly release, this coming sunday. a gate job runs first and
+# checks whether a weekly-* release already exists. once one does,
+# scheduled runs just exit instead of piling up releases.
+# tag pushes still cut normal numbered releases, if you ever want one.
 on:
   push:
     tags: ["v*"]
@@ -14,7 +15,39 @@ permissions:
   contents: write
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+
+    steps:
+      - name: have we released a weekly build yet?
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          already=$(gh release list \
+            --repo "$GITHUB_REPOSITORY" \
+            --limit 100 \
+            --json tagName \
+            --jq '[.[] | select(.tagName | startswith("weekly-"))] | length')
+
+          echo "weekly releases so far: $already"
+          if [ "$already" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: windows-latest
 
     steps:
@@ -66,7 +99,7 @@ jobs:
           tag_name: weekly-${{ steps.today.outputs.date }}
           name: weekly build ${{ steps.today.outputs.date }}
           body: |
-            automatic sunday build from ${{ github.sha }}.
-            same code as main, just a fresh exe so you don't have to build anything.
+            the one weekly build. same code as main, just a fresh exe so
+            you don't have to build anything.
           prerelease: true
           files: dist/yikes-gui.exe
