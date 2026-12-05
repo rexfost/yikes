@@ -1,0 +1,42 @@
+name: cleanup
+
+# deletes "Weekly Test Upload" so the weekly test build doesn't stick
+# around. 17:00 pacific = 01:00 utc the next day (18:00 during daylight
+# saving, close enough to "around 5pm"). runs daily so a hand-triggered
+# test upload also gets cleaned up.
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: delete the weekly test upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh release list \
+            --repo "$GITHUB_REPOSITORY" \
+            --limit 100 \
+            --json name,tagName \
+            --jq '.[] | select(.name == "Weekly Test Upload") | .tagName')
+
+          if [ -z "$tags" ]; then
+            echo "nothing to clean up"
+            exit 0
+          fi
+
+          for tag in $tags; do
+            echo "deleting $tag"
+            gh release delete "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --yes \
+              --cleanup-tag
+          done

@@ -1,8 +1,9 @@
 name: build
 
-# one weekly release, this coming sunday. a gate job runs first and
-# checks whether a weekly-* release already exists. once one does,
-# scheduled runs just exit instead of piling up releases.
+# every sunday at 04:00 utc this builds the exe and uploads it as a
+# throwaway prerelease called "Weekly Test Upload". a separate cleanup
+# workflow deletes it around 5pm pacific, so you get a day-ish to poke
+# at it and then it's gone. one at a time, no pile-up.
 # tag pushes still cut normal numbered releases, if you ever want one.
 on:
   push:
@@ -15,39 +16,7 @@ permissions:
   contents: write
 
 jobs:
-  gate:
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-
-    steps:
-      - name: have we released a weekly build yet?
-        id: check
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          already=$(gh release list \
-            --repo "$GITHUB_REPOSITORY" \
-            --limit 100 \
-            --json tagName \
-            --jq '[.[] | select(.tagName | startswith("weekly-"))] | length')
-
-          echo "weekly releases so far: $already"
-          if [ "$already" -gt 0 ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
   windows:
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
     runs-on: windows-latest
 
     steps:
@@ -92,14 +61,14 @@ jobs:
         shell: bash
         run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      - name: release the weekly build
+      - name: upload the weekly test build
         if: github.event_name != 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: weekly-${{ steps.today.outputs.date }}
-          name: weekly build ${{ steps.today.outputs.date }}
+          name: Weekly Test Upload
           body: |
-            the one weekly build. same code as main, just a fresh exe so
-            you don't have to build anything.
+            throwaway weekly build from ${{ github.sha }}.
+            gets deleted automatically around 5pm pacific, so grab it while it's here.
           prerelease: true
           files: dist/yikes-gui.exe

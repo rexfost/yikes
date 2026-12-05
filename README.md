@@ -116,11 +116,10 @@ it finds on your PATH. no python? command mode still works fine, and
 
 ## builds and releases
 
-this repo is set up for exactly **one** weekly build. sunday at 04:00 utc,
-actions builds `yikes-gui.exe` and publishes it as a prerelease tagged
-`weekly-YYYY-MM-DD`. before it builds, a little gate job checks whether a
-`weekly-*` release already exists — once there is one, later sundays just
-exit. so you get a single exe, not a wall of releases.
+every sunday at 04:00 utc, actions builds `yikes-gui.exe` and uploads it
+as a throwaway prerelease called **Weekly Test Upload**. a cleanup workflow
+deletes it again around 5pm pacific, so you've got most of a day to grab it
+and try it before it vanishes. one at a time, nothing piles up.
 
 want a numbered release later? bump the version like a normal person, commit,
 then tag it:
